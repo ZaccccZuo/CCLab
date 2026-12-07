@@ -1,4 +1,3 @@
-// Settings
 const drawingSize = 0.76;
 const soundVolume = 0.8;
 const turnsToTopSpeed = 12;
@@ -87,7 +86,7 @@ function startPiece() {
   userStartAudio();
   let now = millis() / 1000;
 
-  // Each chord has four notes.
+  // Each chords.
   for (let i = 0; i < chords.length; i++) {
     for (let j = 0; j < chords[i].notes.length; j++) {
       chords[i].tones.push(sineTone(chords[i].notes[j]));
@@ -95,7 +94,7 @@ function startPiece() {
     chords[i].hit = now;
   }
 
-  // Start the fast-forward hum.
+  // fast-forward.
   let droneNotes = [40, 80, 2560, 3840, 5120, 7680];
   for (let i = 0; i < droneNotes.length; i++) {
     drone.push(sineTone(droneNotes[i]));
@@ -112,7 +111,8 @@ function updateTime(now) {
   let previous = seconds;
   let wasFast = speed > 1;
 
-  // Slow down after two seconds without a turn.
+  // Slow down 
+  // man
   if (now - lastTurn > 2) {
     turns = max(0, turns - dt / TWO_PI);
   }
@@ -122,13 +122,13 @@ function updateTime(now) {
   seconds = seconds + dt * speed;
   stretch = lerp(stretch, progress, min(1, dt));
 
-  // Normal speed starts again.
+  // Normal speedagain
   if (wasFast && speed == 1) {
     normalSince = now;
     ringStart = seconds;
   }
 
-  // Remove rings after five seconds.
+  // Remove rings
   let keep = [];
   for (let i = 0; i < oldRings.length; i++) {
     if (now - oldRings[i].time < 5) {
@@ -137,7 +137,7 @@ function updateTime(now) {
   }
   oldRings = keep;
 
-  // Check which balls reach the top.
+  // which balls reach the top
   for (let i = 0; i < chords.length; i++) {
     let chord = chords[i];
     if (floor(seconds / chord.period) == floor(previous / chord.period)) {
@@ -145,7 +145,7 @@ function updateTime(now) {
     }
     chord.hit = now;
 
-    // Flash when two balls reach the top together.
+    // xiaoqiu jixian.
     for (let j = 0; j < i; j++) {
       let together = chord.period * chords[j].period;
       if (floor(seconds / together) > floor(previous / together)) {
@@ -155,7 +155,7 @@ function updateTime(now) {
   }
 }
 
-// Flip the colors during a flash.
+// Flip the colors
 function shade(gray) {
   let flash = exp(-(millis() / 1000 - lastChime) / 1.25);
   return lerp(gray, 255 - gray, flash);
@@ -169,7 +169,7 @@ function sineTone(hz) {
   return tone;
 }
 
-// Fade in as the speed rises.
+// Fade in speed rises
 function fadeIn(start, end) {
   let t = log(speed / start) / log(end / start);
   t = constrain(t, 0, 1);
@@ -236,7 +236,7 @@ class Chord {
   }
 
   draw(now) {
-    // Fade out the old rings.
+    // Fade out old rings
     for (let i = 0; i < oldRings.length; i++) {
       let old = oldRings[i];
       this.ring(old.start, old.end, 1 - (now - old.time) / 5);
@@ -245,7 +245,8 @@ class Chord {
       this.ring(ringStart, seconds, 1);
     }
 
-    // Draw the ball.
+    // hua
+    // ball.
     let angle = this.angle(seconds);
     let x = this.radius * cos(angle);
     let y = this.radius * sin(angle);
@@ -253,7 +254,8 @@ class Chord {
     fill(shade(20));
     circle(x, y, 9);
 
-    // Draw its trail.
+    // hua
+    // trail.
     let fade = 1;
     if (speed == 1) {
       fade = max(0, 1 - (now - normalSince) / 5);
@@ -275,7 +277,8 @@ class Chord {
   }
 }
 
-// Draw the moving string.
+// hua
+// string.
 function drawString(now) {
   let red = min(1, 2 * (speed - 1));
   stroke(shade(80 + 145 * red), shade(80 - 45 * red), shade(80 - 36 * red));
@@ -296,7 +299,7 @@ function drawString(now) {
   endShape();
 }
 
-// Add one letter at a time.
+// Add one letter
 function addLetters(list, words) {
   for (let i = 0; i < words.length; i++) {
     list.push(words[i]);
@@ -320,8 +323,9 @@ function timeColumns() {
   return columns;
 }
 
-// Find this column on the ring.
-// The two ends open as the speed rises.
+
+// The two ends open and
+//  wave 
 function ribbonPoint(index, count, now) {
   let split = round(count / 4);
   let short = index < split;
@@ -342,7 +346,7 @@ function ribbonPoint(index, count, now) {
     endX = -367;
   }
 
-  // Follow the circle.
+  // Follow the circle
   let wind = turns / turnsToTopSpeed;
   let attached = min(along, 1 - wind);
   let angle = arcSize * attached;
@@ -383,17 +387,7 @@ function drawTextRing(now) {
   }
 }
 
-function mouseAngle() {
-  return atan2(mouseY - height / 2, mouseX - width / 2);
-}
-
-function mouseDragged() {
-  if (playing) {
-    mouseAnchor = followTurn(mouseAngle(), mouseAnchor);
-  }
-}
-
-// Turn clockwise with the mouse or your hand.
+// Turn clockwise
 function followTurn(angle, previous) {
   if (previous == null) {
     return angle;
@@ -418,7 +412,7 @@ function followTurn(angle, previous) {
   return angle;
 }
 
-// Start the camera and load the hand tracker.
+// Start the cameraload the hand tracker.
 async function startCamera() {
   try {
     camera = document.createElement('video');
