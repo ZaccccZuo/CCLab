@@ -83,9 +83,9 @@ function drawIntro() {
   textSize(20);
   text('Zac Zuo', width / 2, height / 2 + 20);
   textSize(14);
-  text('请戴上耳机', width / 2, height / 2 + 54);
+  text('Please wear headphones', width / 2, height / 2 + 54);
   textSize(26);
-  text('点击来开始', width / 2, height - 54);
+  text('Click to start', width / 2, height - 54);
 }
 
 function windowResized() {
