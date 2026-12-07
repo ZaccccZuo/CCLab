@@ -41,13 +41,15 @@ function setup() {
 }
 
 function draw() {
-  let now = millis() / 1000;
-
-  if (playing) {
-    readHand();
-    updateTime(now);
-    updateSound(now);
+  if (!playing) {
+    drawIntro();
+    return;
   }
+
+  let now = millis() / 1000;
+  readHand();
+  updateTime(now);
+  updateSound(now);
 
   background(shade(248));
 
@@ -69,6 +71,21 @@ function draw() {
   text('×' + speed.toFixed(1), width / 2, height - 22);
   textSize(11);
   text('Face your palm toward the screen and turn your wrist clockwise to speed up.', width / 2, height - 6);
+}
+
+function drawIntro() {
+  background(255);
+  noStroke();
+  fill(20);
+  textAlign(CENTER, CENTER);
+  textSize(52);
+  text('Post Post Rock', width / 2, height / 2 - 32);
+  textSize(20);
+  text('Zac Zuo', width / 2, height / 2 + 20);
+  textSize(14);
+  text('请戴上耳机', width / 2, height / 2 + 54);
+  textSize(26);
+  text('点击来开始', width / 2, height - 54);
 }
 
 function windowResized() {
