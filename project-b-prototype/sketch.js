@@ -38,13 +38,10 @@ function setup() {
   chords.push(new Chord(150, 53, [48.999, 61.735, 293.665, 349.228]));
   chords.push(new Chord(180, 65, [25.957, 30.868, 155.563, 184.997]));
   chords.push(new Chord(210, 67, [29.135, 34.648, 164.814, 207.652]));
+  startPiece();
 }
 
 function draw() {
-  if (!playing) {
-    drawIntro();
-    return;
-  }
 
   let now = millis() / 1000;
   readHand();
@@ -70,22 +67,11 @@ function draw() {
   textSize(20);
   text('×' + speed.toFixed(1), width / 2, height - 22);
   textSize(11);
+  if (getAudioContext().state === 'suspended') {
+    text('Click to enable sound', width / 2, height - 6);
+    return;
+  }
   text('Face your palm toward the screen and turn your wrist clockwise to speed up.', width / 2, height - 6);
-}
-
-function drawIntro() {
-  background(255);
-  noStroke();
-  fill(20);
-  textAlign(CENTER, CENTER);
-  textSize(52);
-  text('Post Post Rock', width / 2, height / 2 - 32);
-  textSize(20);
-  text('Zac Zuo', width / 2, height / 2 + 20);
-  textSize(14);
-  text('Please wear headphones', width / 2, height / 2 + 54);
-  textSize(26);
-  text('Click to start', width / 2, height - 54);
 }
 
 function windowResized() {
@@ -94,10 +80,10 @@ function windowResized() {
 
 function mousePressed() {
   mouseAnchor = mouseAngle();
-  if (playing) {
-    return;
-  }
+  userStartAudio();
+}
 
+function startPiece() {
   userStartAudio();
   let now = millis() / 1000;
 
@@ -178,7 +164,7 @@ function shade(gray) {
 function sineTone(hz) {
   let tone = new p5.Oscillator('sine');
   tone.freq(hz);
-  tone.amp(0);
+  tone.amp(0, 0);
   tone.start();
   return tone;
 }
