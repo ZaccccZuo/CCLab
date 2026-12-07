@@ -52,6 +52,7 @@ function draw() {
   background(shade(248));
 
   push();
+  strokeWeight(0.7);
   translate(width / 2, height / 2);
   scale(drawingSize * min(width, height) / 550);
   for (let i = 0; i < chords.length; i++) {
@@ -275,7 +276,8 @@ class Chord {
 function drawString(now) {
   let red = min(1, 2 * (speed - 1));
   stroke(shade(80 + 145 * red), shade(80 - 45 * red), shade(80 - 36 * red));
-  strokeWeight(1.6);
+  noFill();
+  beginShape();
 
   for (let y = -210; y <= -30 + 100 * stretch; y += 2) {
     let x = 12 * (noise(y * 0.045, now / 1.4) - 0.5);
@@ -286,8 +288,9 @@ function drawString(now) {
         x = x + 6 * sin(PI * age / 0.4) * (1 - distance / 30);
       }
     }
-    point(x, y);
+    vertex(x, y);
   }
+  endShape();
 }
 
 // Add one letter at a time.
