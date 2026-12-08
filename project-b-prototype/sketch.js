@@ -21,9 +21,15 @@ let tracker = null;
 let handAnchor = null;
 let lastVideoTime = -1;
 
+let music, clock, drawing, handControl;
+
 function setup() {
   createCanvas(windowWidth, windowHeight);
   textFont('monospace');
+  music = new Music();
+  clock = new Clock();
+  drawing = new Drawing();
+  handControl = new HandControl();
 
   chords.push(new Chord(30, 9, [130.813, 164.814, 783.991, 987.767]));
   chords.push(new Chord(60, 17, [146.832, 174.614, 880, 1046.502]));
@@ -32,16 +38,16 @@ function setup() {
   chords.push(new Chord(150, 53, [48.999, 61.735, 293.665, 349.228]));
   chords.push(new Chord(180, 65, [25.957, 30.868, 155.563, 184.997]));
   chords.push(new Chord(210, 67, [29.135, 34.648, 164.814, 207.652]));
-  startPiece();
+  music.startPiece();
 }
 
 function draw() {
   let now = millis() / 1000;
-  readHand();
-  updateTime(now);
-  updateSound(now);
+  handControl.readHand();
+  clock.updateTime(now);
+  music.updateSound(now);
 
-  background(shade(248));
+  background(drawing.shade(248));
 
   push();
   strokeWeight(0.7);
@@ -50,12 +56,12 @@ function draw() {
   for (let i = 0; i < chords.length; i++) {
     chords[i].draw(now);
   }
-  drawString(now);
-  drawTextRing(now);
+  drawing.drawString(now);
+  drawing.drawTextRing(now);
   pop();
 
   noStroke();
-  fill(shade(64));
+  fill(drawing.shade(64));
   textAlign(CENTER, BOTTOM);
   textSize(20);
   text('×' + speed.toFixed(1), width / 2, height - 22);
@@ -75,297 +81,305 @@ function mousePressed() {
   userStartAudio();
 }
 
-function startPiece() {
-  userStartAudio();
-  let now = millis() / 1000;
+class Music {
+  startPiece() {
+    userStartAudio();
+    let now = millis() / 1000;
 
-  // Each chords.
-  for (let i = 0; i < chords.length; i++) {
-    for (let j = 0; j < chords[i].notes.length; j++) {
-      chords[i].tones.push(sineTone(chords[i].notes[j]));
-    }
-    chords[i].hit = now;
-  }
-
-  // fast-forward.
-  let droneNotes = [40, 80, 2560, 3840, 5120, 7680];
-  for (let i = 0; i < droneNotes.length; i++) {
-    drone.push(sineTone(droneNotes[i]));
-  }
-
-  highNote = sineTone(3136);
-  lastChime = now;
-  startCamera();
-}
-
-function updateTime(now) {
-  let dt = deltaTime / 1000;
-  let previous = seconds;
-  let wasFast = speed > 1;
-
-  // Slow down 
-  // man
-  if (now - lastTurn > 2) {
-    turns = max(0, turns - dt / TWO_PI);
-  }
-
-  let progress = turns / turnsToTopSpeed;
-  speed = pow(maxSpeed, 0.24 * progress + 0.76 * pow(progress, 6));
-  seconds = seconds + dt * speed;
-  stretch = lerp(stretch, progress, min(1, dt));
-
-  // Normal speedagain
-  if (wasFast && speed == 1) {
-    normalSince = now;
-    ringStart = seconds;
-  }
-
-  // Remove rings
-  let keep = [];
-  for (let i = 0; i < oldRings.length; i++) {
-    if (now - oldRings[i].time < 5) {
-      keep.push(oldRings[i]);
-    }
-  }
-  oldRings = keep;
-
-  // which balls reach the top
-  for (let i = 0; i < chords.length; i++) {
-    let chord = chords[i];
-    if (floor(seconds / chord.period) == floor(previous / chord.period)) {
-      continue;
-    }
-    chord.hit = now;
-
-    // xiaoqiu jixian.
-    for (let j = 0; j < i; j++) {
-      let together = chord.period * chords[j].period;
-      if (floor(seconds / together) > floor(previous / together)) {
-        lastChime = now;
-      }
-    }
-  }
-}
-
-function shade(gray) {
-  let flash = exp(-(millis() / 1000 - lastChime) / 1.25);
-  return lerp(gray, 255 - gray, flash);
-}
-
-function sineTone(hz) {
-  let tone = new p5.Oscillator('sine');
-  tone.freq(hz);
-  tone.amp(0, 0);
-  tone.start();
-  return tone;
-}
-
-function fadeIn(start, end) {
-  let t = log(speed / start) / log(end / start);
-  t = constrain(t, 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-function updateSound(now) {
-  let bass = fadeIn(100, 2000);
-  let high = fadeIn(1000, 100000);
-  let level = soundVolume * (1 - (bass + high) / 2);
-
-  for (let i = 0; i < chords.length; i++) {
-    chords[i].play(level);
-  }
-
-  let levels = [0.11 * bass, 0.035 * bass, 0.012 * high, 0.008 * high, 0.005 * high, 0.002 * high];
-  for (let i = 0; i < drone.length; i++) {
-    drone[i].amp(soundVolume * levels[i], 0.08);
-  }
-
-  let chime = max(0, 1 - (now - lastChime) / 0.35);
-  highNote.amp(0.012 * level * chime, 0.025);
-}
-
-function drawString(now) {
-  let red = min(1, 2 * (speed - 1));
-  stroke(shade(80 + 145 * red), shade(80 - 45 * red), shade(80 - 36 * red));
-  noFill();
-  beginShape();
-
-  for (let y = -210; y <= -30 + 100 * stretch; y += 2) {
-    let x = 12 * (noise(y * 0.045, now / 1.4) - 0.5);
+    // Each chords.
     for (let i = 0; i < chords.length; i++) {
-      let age = now - chords[i].hit;
-      let distance = abs(y + chords[i].radius);
-      if (age < 0.4 && distance < 30) {
-        x = x + 6 * sin(PI * age / 0.4) * (1 - distance / 30);
+      for (let j = 0; j < chords[i].notes.length; j++) {
+        chords[i].tones.push(this.sineTone(chords[i].notes[j]));
+      }
+      chords[i].hit = now;
+    }
+
+    // fast-forward.
+    let droneNotes = [40, 80, 2560, 3840, 5120, 7680];
+    for (let i = 0; i < droneNotes.length; i++) {
+      drone.push(this.sineTone(droneNotes[i]));
+    }
+
+    highNote = this.sineTone(3136);
+    lastChime = now;
+    handControl.startCamera();
+  }
+
+  sineTone(hz) {
+    let tone = new p5.Oscillator('sine');
+    tone.freq(hz);
+    tone.amp(0, 0);
+    tone.start();
+    return tone;
+  }
+
+  fadeIn(start, end) {
+    let t = log(speed / start) / log(end / start);
+    t = constrain(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  updateSound(now) {
+    let bass = this.fadeIn(100, 2000);
+    let high = this.fadeIn(1000, 100000);
+    let level = soundVolume * (1 - (bass + high) / 2);
+
+    for (let i = 0; i < chords.length; i++) {
+      chords[i].play(level);
+    }
+
+    let levels = [0.11 * bass, 0.035 * bass, 0.012 * high, 0.008 * high, 0.005 * high, 0.002 * high];
+    for (let i = 0; i < drone.length; i++) {
+      drone[i].amp(soundVolume * levels[i], 0.08);
+    }
+
+    let chime = max(0, 1 - (now - lastChime) / 0.35);
+    highNote.amp(0.012 * level * chime, 0.025);
+  }
+}
+
+class Clock {
+  updateTime(now) {
+    let dt = deltaTime / 1000;
+    let previous = seconds;
+    let wasFast = speed > 1;
+
+    // Slow down 
+    // man
+    if (now - lastTurn > 2) {
+      turns = max(0, turns - dt / TWO_PI);
+    }
+
+    let progress = turns / turnsToTopSpeed;
+    speed = pow(maxSpeed, 0.24 * progress + 0.76 * pow(progress, 6));
+    seconds = seconds + dt * speed;
+    stretch = lerp(stretch, progress, min(1, dt));
+
+    // Normal speedagain
+    if (wasFast && speed == 1) {
+      normalSince = now;
+      ringStart = seconds;
+    }
+
+    // Remove rings
+    let keep = [];
+    for (let i = 0; i < oldRings.length; i++) {
+      if (now - oldRings[i].time < 5) {
+        keep.push(oldRings[i]);
       }
     }
-    vertex(x, y);
-  }
-  endShape();
-}
+    oldRings = keep;
 
-function addLetters(list, words) {
-  for (let i = 0; i < words.length; i++) {
-    list.push(words[i]);
-  }
-}
+    // which balls reach the top
+    for (let i = 0; i < chords.length; i++) {
+      let chord = chords[i];
+      if (floor(seconds / chord.period) == floor(previous / chord.period)) {
+        continue;
+      }
+      chord.hit = now;
 
-function timeColumns() {
-  let columns = [];
-  for (let i = 0; i < chords.length; i++) {
-    let parts = (seconds / chords[i].period).toFixed(2).split('.');
-    addLetters(columns, chords[i].period + 's×');
-    columns.push(parts[0]); // Stack the whole-number digits in one column.
-    addLetters(columns, '.' + parts[1] + ' = ');
-  }
-
-  let total = 1000 * 365.2425 * 24 * 60 * 60;
-  let elapsed = seconds.toFixed(2).padStart(14, '0');
-  let remaining = (total - seconds).toFixed(2).padStart(14);
-  addLetters(columns, elapsed + 's = ' + total.toFixed(2) + 's − ' + remaining + 's');
-  return columns;
-}
-
-function ribbonPoint(index, count, now) {
-  let split = round(count / 4);
-  let short = index < split;
-
-  let along;
-  let arcSize;
-  let tipY;
-  let endX;
-  if (short) {
-    along = (split - index) / split;
-    arcSize = -HALF_PI;
-    tipY = -68;
-    endX = -7;
-  } else {
-    along = (index - split) / (count - split);
-    arcSize = 3 * HALF_PI;
-    tipY = 90;
-    endX = -367;
-  }
-
-  // Follow the circle
-  let wind = turns / turnsToTopSpeed;
-  let attached = min(along, 1 - wind);
-  let angle = arcSize * attached;
-  let tail = 223 * arcSize * (along - attached);
-  let wave = sin(5 * arcSize * along - 2 * now);
-  let radius = 223 + min(1, 8 * wind) * along * (10 + 8 * wave);
-  let x = radius * cos(angle) - tail * sin(angle);
-  let y = radius * sin(angle) + tail * cos(angle);
-
-  // Let the ends wave.
-  let ribbonX = lerp(223, endX, along);
-  let ribbonY = along * (tipY + 22 * wave);
-
-  let bend = pow(max(0, (wind - 0.1) / 0.9), 2);
-  return { x: lerp(x, ribbonX, bend), y: lerp(y, ribbonY, bend) };
-}
-
-function drawTextRing(now) {
-  let columns = timeColumns();
-  noStroke();
-  fill(shade(20));
-  circle(223, 0, 3);
-  textAlign(CENTER, CENTER);
-  textSize(10);
-
-  for (let i = 0; i < columns.length; i++) {
-    let here = ribbonPoint(i + 0.5, columns.length, now);
-    let next = ribbonPoint(i + 0.6, columns.length, now);
-    push();
-    translate(here.x, here.y);
-    rotate(atan2(next.y - here.y, next.x - here.x));
-    // Write the digits from bottom to top.
-    let letters = columns[i];
-    for (let j = 0; j < letters.length; j++) {
-      text(letters[letters.length - 1 - j], 0, -10 * j);
+      // xiaoqiu jixian.
+      for (let j = 0; j < i; j++) {
+        let together = chord.period * chords[j].period;
+        if (floor(seconds / together) > floor(previous / together)) {
+          lastChime = now;
+        }
+      }
     }
-    pop();
   }
 }
 
-function followTurn(angle, previous) {
-  if (previous == null) {
+class Drawing {
+  shade(gray) {
+    let flash = exp(-(millis() / 1000 - lastChime) / 1.25);
+    return lerp(gray, 255 - gray, flash);
+  }
+
+  drawString(now) {
+    let red = min(1, 2 * (speed - 1));
+    stroke(this.shade(80 + 145 * red), this.shade(80 - 45 * red), this.shade(80 - 36 * red));
+    noFill();
+    beginShape();
+
+    for (let y = -210; y <= -30 + 100 * stretch; y += 2) {
+      let x = 12 * (noise(y * 0.045, now / 1.4) - 0.5);
+      for (let i = 0; i < chords.length; i++) {
+        let age = now - chords[i].hit;
+        let distance = abs(y + chords[i].radius);
+        if (age < 0.4 && distance < 30) {
+          x = x + 6 * sin(PI * age / 0.4) * (1 - distance / 30);
+        }
+      }
+      vertex(x, y);
+    }
+    endShape();
+  }
+
+  addLetters(list, words) {
+    for (let i = 0; i < words.length; i++) {
+      list.push(words[i]);
+    }
+  }
+
+  timeColumns() {
+    let columns = [];
+    for (let i = 0; i < chords.length; i++) {
+      let parts = (seconds / chords[i].period).toFixed(2).split('.');
+      this.addLetters(columns, chords[i].period + 's×');
+      columns.push(parts[0]); // Stack the whole-number digits in one column.
+      this.addLetters(columns, '.' + parts[1] + ' = ');
+    }
+
+    let total = 1000 * 365.2425 * 24 * 60 * 60;
+    let elapsed = seconds.toFixed(2).padStart(14, '0');
+    let remaining = (total - seconds).toFixed(2).padStart(14);
+    this.addLetters(columns, elapsed + 's = ' + total.toFixed(2) + 's − ' + remaining + 's');
+    return columns;
+  }
+
+  ribbonPoint(index, count, now) {
+    let split = round(count / 4);
+    let short = index < split;
+
+    let along;
+    let arcSize;
+    let tipY;
+    let endX;
+    if (short) {
+      along = (split - index) / split;
+      arcSize = -HALF_PI;
+      tipY = -68;
+      endX = -7;
+    } else {
+      along = (index - split) / (count - split);
+      arcSize = 3 * HALF_PI;
+      tipY = 90;
+      endX = -367;
+    }
+
+    // Follow the circle
+    let wind = turns / turnsToTopSpeed;
+    let attached = min(along, 1 - wind);
+    let angle = arcSize * attached;
+    let tail = 223 * arcSize * (along - attached);
+    let wave = sin(5 * arcSize * along - 2 * now);
+    let radius = 223 + min(1, 8 * wind) * along * (10 + 8 * wave);
+    let x = radius * cos(angle) - tail * sin(angle);
+    let y = radius * sin(angle) + tail * cos(angle);
+
+    // Let the ends wave.
+    let ribbonX = lerp(223, endX, along);
+    let ribbonY = along * (tipY + 22 * wave);
+
+    let bend = pow(max(0, (wind - 0.1) / 0.9), 2);
+    return { x: lerp(x, ribbonX, bend), y: lerp(y, ribbonY, bend) };
+  }
+
+  drawTextRing(now) {
+    let columns = this.timeColumns();
+    noStroke();
+    fill(this.shade(20));
+    circle(223, 0, 3);
+    textAlign(CENTER, CENTER);
+    textSize(10);
+
+    for (let i = 0; i < columns.length; i++) {
+      let here = this.ribbonPoint(i + 0.5, columns.length, now);
+      let next = this.ribbonPoint(i + 0.6, columns.length, now);
+      push();
+      translate(here.x, here.y);
+      rotate(atan2(next.y - here.y, next.x - here.x));
+      // Write the digits from bottom to top.
+      let letters = columns[i];
+      for (let j = 0; j < letters.length; j++) {
+        text(letters[letters.length - 1 - j], 0, -10 * j);
+      }
+      pop();
+    }
+  }
+}
+
+class HandControl {
+  followTurn(angle, previous) {
+    if (previous == null) {
+      return angle;
+    }
+
+    let change = angle - previous;
+    if (change > PI) change = change - TWO_PI;
+    if (change < -PI) change = change + TWO_PI;
+
+    if (abs(change) < 0.12) return previous; // Ignore small shakes.
+    if (change > 1.6 || change < 0) return angle; // Skip big jumps and backward turns.
+
+    let now = millis() / 1000;
+    if (turns == 0) {
+      oldRings.push({ start: ringStart, end: seconds, time: now });
+      if (now - normalSince >= 5) {
+        trailStart = seconds;
+      }
+    }
+    turns = min(turnsToTopSpeed, turns + change / TWO_PI);
+    lastTurn = now;
     return angle;
   }
 
-  let change = angle - previous;
-  if (change > PI) change = change - TWO_PI;
-  if (change < -PI) change = change + TWO_PI;
+  async startCamera() {
+    try {
+      camera = document.createElement('video');
+      camera.muted = true;
+      camera.playsInline = true;
+      camera.srcObject = await navigator.mediaDevices.getUserMedia({ video: true });
+      await camera.play();
 
-  if (abs(change) < 0.12) return previous; // Ignore small shakes.
-  if (change > 1.6 || change < 0) return angle; // Skip big jumps and backward turns.
-
-  let now = millis() / 1000;
-  if (turns == 0) {
-    oldRings.push({ start: ringStart, end: seconds, time: now });
-    if (now - normalSince >= 5) {
-      trailStart = seconds;
+      let library = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';
+      let vision = await import(library + '/vision_bundle.mjs');
+      let files = await vision.FilesetResolver.forVisionTasks(library + '/wasm');
+      tracker = await vision.HandLandmarker.createFromOptions(files, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+        },
+        runningMode: 'VIDEO',
+        numHands: 1
+      });
+    } catch (error) {
+      this.stopCamera();
     }
   }
-  turns = min(turnsToTopSpeed, turns + change / TWO_PI);
-  lastTurn = now;
-  return angle;
-}
 
-async function startCamera() {
-  try {
-    camera = document.createElement('video');
-    camera.muted = true;
-    camera.playsInline = true;
-    camera.srcObject = await navigator.mediaDevices.getUserMedia({ video: true });
-    await camera.play();
-
-    let library = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';
-    let vision = await import(library + '/vision_bundle.mjs');
-    let files = await vision.FilesetResolver.forVisionTasks(library + '/wasm');
-    tracker = await vision.HandLandmarker.createFromOptions(files, {
-      baseOptions: {
-        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
-      },
-      runningMode: 'VIDEO',
-      numHands: 1
-    });
-  } catch (error) {
-    stopCamera();
-  }
-}
-
-function stopCamera() {
-  if (camera && camera.srcObject) {
-    let tracks = camera.srcObject.getTracks();
-    for (let i = 0; i < tracks.length; i++) {
-      tracks[i].stop();
+  stopCamera() {
+    if (camera && camera.srcObject) {
+      let tracks = camera.srcObject.getTracks();
+      for (let i = 0; i < tracks.length; i++) {
+        tracks[i].stop();
+      }
     }
-  }
-  if (tracker) {
-    tracker.close();
-  }
-  tracker = null;
-}
-
-function readHand() {
-  if (!tracker) return;
-  if (camera.readyState < 2) return;
-  if (camera.currentTime - lastVideoTime < 0.065) return; // Check the hand less often.
-
-  lastVideoTime = camera.currentTime;
-  try {
-    let result = tracker.detectForVideo(camera, performance.now());
-    let hand = result.landmarks[0];
-    if (!hand) {
-      handAnchor = null;
-      return;
+    if (tracker) {
+      tracker.close();
     }
-    // Use the wrist and middle knuckle to find the angle.
-    let dx = (hand[0].x - hand[9].x) * camera.videoWidth;
-    let dy = (hand[9].y - hand[0].y) * camera.videoHeight;
-    handAnchor = followTurn(atan2(dy, dx), handAnchor);
-  } catch (error) {
-    stopCamera();
+    tracker = null;
+  }
+
+  readHand() {
+    if (!tracker) return;
+    if (camera.readyState < 2) return;
+    if (camera.currentTime - lastVideoTime < 0.065) return; // Check the hand less often.
+
+    lastVideoTime = camera.currentTime;
+    try {
+      let result = tracker.detectForVideo(camera, performance.now());
+      let hand = result.landmarks[0];
+      if (!hand) {
+        handAnchor = null;
+        return;
+      }
+      // Use the wrist and middle knuckle to find the angle.
+      let dx = (hand[0].x - hand[9].x) * camera.videoWidth;
+      let dy = (hand[9].y - hand[0].y) * camera.videoHeight;
+      handAnchor = this.followTurn(atan2(dy, dx), handAnchor);
+    } catch (error) {
+      this.stopCamera();
+    }
   }
 }
 
@@ -402,7 +416,7 @@ class Chord {
   ring(start, end, fade) {
     let size = 2 * this.radius;
     noFill();
-    stroke(shade(180), 255 * fade);
+    stroke(drawing.shade(180), 255 * fade);
     if (start == null || end - start >= this.period) {
       circle(0, 0, size);
     } else if (end > start) {
@@ -426,7 +440,7 @@ class Chord {
     let x = this.radius * cos(angle);
     let y = this.radius * sin(angle);
     noStroke();
-    fill(shade(20));
+    fill(drawing.shade(20));
     circle(x, y, 9);
 
     // hua
@@ -444,7 +458,7 @@ class Chord {
       let past = this.angle(seconds - age);
       let oldX = this.radius * cos(past) - 16 * age;
       let oldY = this.radius * sin(past);
-      stroke(shade(58), 155 * fade * (1 - age / 44) * min(1, fade + age / 5));
+      stroke(drawing.shade(58), 155 * fade * (1 - age / 44) * min(1, fade + age / 5));
       line(x, y, oldX, oldY);
       x = oldX;
       y = oldY;
